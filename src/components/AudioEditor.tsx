@@ -46,6 +46,25 @@ export const AudioEditor: FC = () => {
 
   const { toast } = useToast();
 
+  const getErrorMessage = (error: unknown): string => {
+    if (error instanceof Error) {
+        if (error.message.includes('503') || error.message.includes('Service Unavailable')) {
+            return "The AI service is temporarily unavailable. Please try again in a few moments.";
+        }
+        if (error.message.includes('unexpected response')) {
+            return "Received an unexpected response from the AI service. It might be busy. Please try again.";
+        }
+        return error.message;
+    }
+    if (typeof error === 'string') {
+        if (error.includes('503') || error.includes('Service Unavailable')) {
+            return "The AI service is temporarily unavailable. Please try again in a few moments.";
+        }
+        return error;
+    }
+    return "An unknown error occurred.";
+};
+
   const handleFileChange = (file: File) => {
     if (!file) return;
 
@@ -81,13 +100,10 @@ export const AudioEditor: FC = () => {
       toast({ title: "Analysis Complete", description: "Audio features extracted successfully." });
     } catch (error) {
       console.error("Analysis failed:", error);
-      const errorMessage = error instanceof Error && error.message.includes('503')
-        ? "The AI service is temporarily unavailable. Please try again in a few moments."
-        : "Could not extract audio features. Please try another file.";
       toast({
         variant: "destructive",
         title: "Analysis Failed",
-        description: errorMessage,
+        description: getErrorMessage(error),
       });
       resetEditor();
     } finally {
@@ -154,13 +170,10 @@ export const AudioEditor: FC = () => {
       }
     } catch (error) {
       console.error("Processing failed:", error);
-      const errorMessage = error instanceof Error && error.message.includes('503')
-        ? "The AI service is temporarily unavailable. Please try again."
-        : "An error occurred during audio processing.";
       toast({
         variant: "destructive",
         title: "Processing Failed",
-        description: errorMessage,
+        description: getErrorMessage(error),
       });
       if (jobId) {
         setJobs(prev => prev.map(j => j.id === jobId ? { ...j, status: 'Error' } : j));
