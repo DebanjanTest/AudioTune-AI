@@ -25,24 +25,41 @@ export const PreviewPlayer: FC<PreviewPlayerProps> = ({ originalAudioUri, previe
     const audio = audioRef.current;
     if (!audio) return;
 
+    // When the active URI changes, reset the player state
+    if (audio.src !== activeAudioUri) {
+        audio.src = activeAudioUri || '';
+        setIsPlaying(false);
+        setCurrentTime(0);
+        setDuration(0);
+    }
+
     const setAudioData = () => {
       setDuration(audio.duration);
       setCurrentTime(audio.currentTime);
     }
     const setAudioTime = () => {
-      if (audio.duration) { // Ensure duration is available before setting time
+      // It's possible for duration to be NaN or Infinity, so check for a valid number
+      if (isFinite(audio.duration)) { 
         setCurrentTime(audio.currentTime);
       }
     };
 
     const handlePlay = () => setIsPlaying(true);
     const handlePause = () => setIsPlaying(false);
+    
+    // When the track ends, reset the play button
+    const handleEnded = () => {
+      setIsPlaying(false);
+      setCurrentTime(0); // Optional: reset to start
+    };
 
     audio.addEventListener("loadeddata", setAudioData);
     audio.addEventListener("timeupdate", setAudioTime);
     audio.addEventListener("play", handlePlay);
     audio.addEventListener("pause", handlePause);
+    audio.addEventListener("ended", handleEnded);
 
+    // If a new preview is loaded, try to play it automatically.
     if (previewAudioUri && !isLoading) {
       audio.play().catch(e => console.error("Autoplay was prevented.", e));
     }
@@ -52,8 +69,9 @@ export const PreviewPlayer: FC<PreviewPlayerProps> = ({ originalAudioUri, previe
       audio.removeEventListener("timeupdate", setAudioTime);
       audio.removeEventListener("play", handlePlay);
       audio.removeEventListener("pause", handlePause);
+      audio.removeEventListener("ended", handleEnded);
     }
-  }, [previewAudioUri, isLoading]);
+  }, [activeAudioUri, previewAudioUri, isLoading]);
 
 
   const togglePlayPause = () => {
@@ -62,19 +80,23 @@ export const PreviewPlayer: FC<PreviewPlayerProps> = ({ originalAudioUri, previe
     if (isPlaying) {
       audio.pause();
     } else {
+      // If ended, restart from beginning
+      if(audio.currentTime === audio.duration) {
+          audio.currentTime = 0;
+      }
       audio.play();
     }
   };
 
   const handleSliderChange = (value: number[]) => {
     const audio = audioRef.current;
-    if (!audio) return;
+    if (!audio || !isFinite(audio.duration)) return;
     audio.currentTime = value[0];
     setCurrentTime(value[0]);
   };
 
   const formatTime = (time: number) => {
-    if (isNaN(time) || time === Infinity) return "0:00";
+    if (isNaN(time) || !isFinite(time)) return "0:00";
     const minutes = Math.floor(time / 60);
     const seconds = Math.floor(time % 60);
     return `${minutes}:${seconds.toString().padStart(2, '0')}`;
@@ -89,7 +111,6 @@ export const PreviewPlayer: FC<PreviewPlayerProps> = ({ originalAudioUri, previe
         </CardTitle>
         <CardDescription>
           {previewAudioUri ? "Previewing AI-enhanced audio. " : "Original audio loaded. "}
-          The preview will loop automatically.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -99,7 +120,7 @@ export const PreviewPlayer: FC<PreviewPlayerProps> = ({ originalAudioUri, previe
           </div>
         ) : (
           <div className="flex items-center gap-4">
-            <audio ref={audioRef} src={activeAudioUri || undefined} loop />
+            <audio ref={audioRef} loop={false} />
             <Button onClick={togglePlayPause} size="icon" style={{width: '48px', height: '48px'}} className="rounded-full flex-shrink-0" disabled={!activeAudioUri}>
               {isPlaying ? <Pause className="h-6 w-6" /> : <Play className="h-6 w-6 ml-1" />}
             </Button>
@@ -110,7 +131,7 @@ export const PreviewPlayer: FC<PreviewPlayerProps> = ({ originalAudioUri, previe
                     max={duration || 1}
                     step={0.1}
                     onValueChange={handleSliderChange}
-                    disabled={!activeAudioUri || !duration}
+                    disabled={!activeAudioUri || !duration || !isFinite(duration)}
                 />
                 <span className="text-sm text-muted-foreground w-12 text-center tabular-nums">{formatTime(duration)}</span>
             </div>
