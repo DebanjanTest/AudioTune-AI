@@ -99,7 +99,7 @@ export const PreviewPlayer: FC<PreviewPlayerProps> = ({ originalAudioUri, previe
           </div>
         ) : (
           <div className="flex items-center gap-4">
-            <audio ref={audioRef} src={activeAudioUri || ''} loop />
+            <audio ref={audioRef} src={activeAudioUri || undefined} loop />
             <Button onClick={togglePlayPause} size="icon" style={{width: '48px', height: '48px'}} className="rounded-full flex-shrink-0" disabled={!activeAudioUri}>
               {isPlaying ? <Pause className="h-6 w-6" /> : <Play className="h-6 w-6 ml-1" />}
             </Button>
