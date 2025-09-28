@@ -81,10 +81,13 @@ export const AudioEditor: FC = () => {
       toast({ title: "Analysis Complete", description: "Audio features extracted successfully." });
     } catch (error) {
       console.error("Analysis failed:", error);
+      const errorMessage = error instanceof Error && error.message.includes('503')
+        ? "The AI service is temporarily unavailable. Please try again in a few moments."
+        : "Could not extract audio features. Please try another file.";
       toast({
         variant: "destructive",
         title: "Analysis Failed",
-        description: "Could not extract audio features. Please try another file.",
+        description: errorMessage,
       });
       resetEditor();
     } finally {
@@ -151,10 +154,13 @@ export const AudioEditor: FC = () => {
       }
     } catch (error) {
       console.error("Processing failed:", error);
+      const errorMessage = error instanceof Error && error.message.includes('503')
+        ? "The AI service is temporarily unavailable. Please try again."
+        : "An error occurred during audio processing.";
       toast({
         variant: "destructive",
         title: "Processing Failed",
-        description: "An error occurred during audio processing.",
+        description: errorMessage,
       });
       if (jobId) {
         setJobs(prev => prev.map(j => j.id === jobId ? { ...j, status: 'Error' } : j));
